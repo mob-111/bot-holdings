@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BOT 公式Webサイト | マイクラ経済サーバー</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #1e1e24; color: #fff; line-height: 1.6; }
+    header { background: #111; padding: 30px 20px; text-align: center; border-bottom: 4px solid #4CAF50; }
+    header img { max-height: 80px; margin-bottom: 10px; }
+    .container { max-width: 800px; margin: 30px auto; padding: 0 20px; }
+    section { background: #2b2b36; padding: 25px; border-radius: 8px; margin-bottom: 30px; }
+    h2 { border-left: 5px solid #4CAF50; padding-left: 10px; margin-top: 0; }
+    .news-item { border-bottom: 1px solid #444; padding: 15px 0; }
+    .news-item:last-child { border-bottom: none; }
+    .news-date { font-size: 0.85em; color: #aaa; }
+    .news-title { font-size: 1.1em; font-weight: bold; color: #4CAF50; margin: 5px 0; }
+    footer { text-align: center; padding: 20px; font-size: 0.8em; color: #777; }
+    footer a { color: #777; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <img src="logo.png" alt="BOT ロゴ" onerror="this.style.display='none'">
+  <h1>BOT 公式Webサイト</h1>
+</header>
+
+<div class="container">
+  <section>
+    <h2>事業説明</h2>
+    <p id="about-text" style="white-space: pre-wrap;">読み込み中...</p>
+  </section>
+
+  <section>
+    <h2>ニュース・お知らせ</h2>
+    <div id="news-list">読み込み中...</div>
+  </section>
+</div>
+
+<footer>
+  &copy; BOT Corporation (Minecraft Economy Server) | <a href="admin.html">社員用ログイン</a>
+</footer>
+
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getFirestore, doc, getDoc, collection, getDocs, orderBy, query } from "https://gstatic.com";
+
+  // 【ここにFirebaseの設定を貼り付け】
+  const firebaseConfig = {
+  {
+    apiKey: "AIzaSyAYyVgvaWZWhzJgTpHezHHop3RLL-aFM48",
+    authDomain: "bot-holdings.firebaseapp.com",
+    projectId: "bot-holdings",
+    storageBucket: "bot-holdings.firebasestorage.app",
+    messagingSenderId: "784578681392",
+    appId: "1:784578681392:web:f509e8c5d85d3b7160ebf5",
+    measurementId: "G-3YRSTY5PXW"
+  };
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // 事業説明の読み込み
+  async function loadAbout() {
+    const docSnap = await getDoc(doc(db, "company", "about"));
+    if (docSnap.exists()) {
+      document.getElementById("about-text").innerText = docSnap.data().text;
+    } else {
+      document.getElementById("about-text").innerText = "まだ事業説明が登録されていません。";
+    }
+  }
+
+  // ニュースの読み込み
+  async function loadNews() {
+    const q = query(collection(db, "news"), orderBy("createdAt", "desc"));
+    const querySnapshot = await getDocs(q);
+    const list = document.getElementById("news-list");
+    list.innerHTML = "";
+    if (querySnapshot.empty) {
+      list.innerHTML = "<p>現在お知らせはありません。</p>";
+      return;
+    }
+    querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      list.innerHTML += `
+        <div class="news-item">
+          <div class="news-date">${data.date}</div>
+          <div class="news-title">${data.title}</div>
+          <div style="white-space: pre-wrap;">${data.content}</div>
+        </div>
+      `;
+    });
+  }
+
+  loadAbout();
+  loadNews();
+</script>
+</body>
+</html>

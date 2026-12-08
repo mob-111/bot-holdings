@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BOT 社員用管理画面</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; background: #1e1e24; color: #fff; padding: 20px; }
+    .container { max-width: 700px; margin: 0 auto; }
+    section { background: #2b2b36; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+    input, textarea { width: 100%; padding: 10px; margin: 8px 0 15px; border-radius: 4px; border: none; box-sizing: border-box; }
+    button { background: #4CAF50; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #45a049; }
+    .btn-danger { background: #e53935; padding: 5px 10px; font-size: 0.8em; margin-left: 10px; }
+    .hidden { display: none; }
+    .news-manage-item { border-bottom: 1px solid #444; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>BOT 社員用ポータル</h1>
+  <p><a href="index.html" style="color: #4CAF50;">← 公開ページへ戻る</a></p>
+
+  <!-- ログイン画面 -->
+  <section id="login-section">
+    <h2>社員ログイン</h2>
+    <input type="email" id="email" placeholder="社員用メールアドレス">
+    <input type="password" id="password" placeholder="パスワード">
+    <button id="login-btn">ログイン</button>
+  </section>
+
+  <!-- 管理画面（ログイン後に表示） -->
+  <div id="admin-panel" class="hidden">
+    <button id="logout-btn" style="background:#555; margin-bottom:20px;">ログアウト</button>
+
+    <section>
+      <h2>事業説明の編集</h2>
+      <textarea id="about-input" rows="5" placeholder="事業説明を入力してください"></textarea>
+      <button id="save-about-btn">事業説明を更新</button>
+    </section>
+
+    <section>
+      <h2>ニュースの追加</h2>
+      <input type="text" id="news-title" placeholder="ニュースのタイトル">
+      <textarea id="news-content" rows="4" placeholder="ニュースの本文"></textarea>
+      <button id="add-news-btn">ニュースを公開</button>
+    </section>
+
+    <section>
+      <h2>投稿済みニュースの削除</h2>
+      <div id="manage-news-list">読み込み中...</div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
+  import { getFirestore, doc, getDoc, setDoc, collection, addDoc, getDocs, deleteDoc, orderBy, query, serverTimestamp } from "https://gstatic.com";
+
+  // 【ここにFirebaseの設定を貼り付け（index.htmlと同じもの）】
+  const firebaseConfig = {
+  {
+    apiKey: "AIzaSyAYyVgvaWZWhzJgTpHezHHop3RLL-aFM48",
+    authDomain: "bot-holdings.firebaseapp.com",
+    projectId: "bot-holdings",
+    storageBucket: "bot-holdings.firebasestorage.app",
+    messagingSenderId: "784578681392",
+    appId: "1:784578681392:web:f509e8c5d85d3b7160ebf5",
+    measurementId: "G-3YRSTY5PXW"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // ログイン処理
+  document.getElementById("login-btn").addEventListener("click", async () => {
+    const email = document.getElementById("email").value;
+    const password = document.getElementById("password").value;
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (e) {
+      alert("ログイン失敗: メールアドレスかパスワードが違います");
+    }
+  });
+
+  // ログアウト処理
+  document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+
+  // ログイン状態の監視
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      document.getElementById("login-section").classList.add("hidden");
+      document.getElementById("admin-panel").classList.remove("hidden");
+      loadAdminData();
+    } else {
+      document.getElementById("login-section").classList.remove("hidden");
+      document.getElementById("admin-panel").classList.add("hidden");
+    }
+  });
+
+  // 既存データの読み込み
+  async function loadAdminData() {
+    const docSnap = await getDoc(doc(db, "company", "about"));
+    if (docSnap.exists()) {
+      document.getElementById("about-input").value = docSnap.data().text;
+    }
+    loadManageNews();
+  }
+
+  // 事業説明の更新
+  document.getElementById("save-about-btn").addEventListener("click", async () => {
+    const text = document.getElementById("about-input").value;
+    await setDoc(doc(db, "company", "about"), { text: text });
+    alert("事業説明を更新しました！");
+  });
+
+  // ニュースの追加
+  document.getElementById("add-news-btn").addEventListener("click", async () => {
+    const title = document.getElementById("news-title").value;
+    const content = document.getElementById("news-content").value;
+    if (!title || !content) return alert("タイトルと本文を入力してください");
+
+    const today = new Date().toLocaleDateString("ja-JP");
+    await addDoc(collection(db, "news"), {
+      title: title,
+      content: content,
+      date: today,
+      createdAt: serverTimestamp()
+    });
+    document.getElementById("news-title").value = "";
+    document.getElementById("news-content").value = "";
+    alert("ニュースを追加しました！");
+    loadManageNews();
+  });
+
+  // ニュース一覧（削除用）の読み込み
+  async function loadManageNews() {
+    const q = query(collection(db, "news"), orderBy("createdAt", "desc"));
+    const querySnapshot = await getDocs(q);
+    const list = document.getElementById("manage-news-list");
+    list.innerHTML = "";
+    querySnapshot.forEach((docItem) => {
+      const data = docItem.data();
+      const div = document.createElement("div");
+      div.className = "news-manage-item";
+      div.innerHTML = `<span>[${data.date}] ${data.title}</span>`;
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn-danger";
+      delBtn.innerText = "削除";
+      delBtn.onclick = async () => {
+        if (confirm("本当に削除しますか？")) {
+          await deleteDoc(doc(db, "news", docItem.id));
+          loadManageNews();
+        }
+      };
+      div.appendChild(delBtn);
+      list.appendChild(div);
+    });
+  }
+</script>
+</body>
+</html>
